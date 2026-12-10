@@ -1084,3 +1084,132 @@ public:
         return closest;
     }
 };
+
+//39 -> 3420. Count Non-Decreasing Subarrays After K Operations
+const int N = 1e5 + 2;
+pair<int,int> tree[4 * N];
+
+class Solution {
+public:
+    void build(int node, int st, int en, vector<int>& a) {
+        if (st == en) {
+            tree[node] = {a[st], st};
+            return;
+        }
+
+        int mid = st + (en - st) / 2;
+
+        build(2 * node, st, mid, a);
+        build(2 * node + 1, mid + 1, en, a);
+
+        tree[node] = max(tree[2 * node], tree[2 * node + 1]);
+    }
+
+    int findFirstGreater(int node, int st, int en, int l, int val) {
+        if (en < l || tree[node].first <= val) {
+            return -1;
+        }
+
+        if (st == en) return st;
+
+        int mid = st + (en - st) / 2;
+
+        int left = findFirstGreater(
+            2 * node, st, mid, l, val
+        );
+
+        if (left != -1) return left;
+
+        return findFirstGreater(
+            2 * node + 1, mid + 1, en, l, val
+        );
+    }
+
+    long long countNonDecreasingSubarrays(vector<int>& nums, int k) {
+        int n = nums.size();
+
+        build(1, 0, n - 1, nums);
+
+        vector<int> nxt(n, n);
+
+        for (int i = 0; i < n; i++) {
+            int pos = findFirstGreater(1, 0, n - 1, i + 1, nums[i]);
+
+            if (pos != -1) {
+                nxt[i] = pos;
+            }
+        }
+
+        int LOG = 1;
+
+        while ((1 << LOG) <= n) LOG++;
+
+        vector<vector<int>> up(LOG, vector<int>(n, n));
+        vector<vector<long long>> sum(LOG, vector<long long>(n, 0));
+
+        for (int i = 0; i < n; i++) {
+            up[0][i] = nxt[i];
+            sum[0][i] = 1LL * nums[i] * (nxt[i] - i);
+        }
+
+        for (int j = 1; j < LOG; j++) {
+            for (int i = 0; i < n; i++) {
+                int mid = up[j - 1][i];
+                if (mid < n) {
+                    up[j][i] = up[j - 1][mid];
+                    sum[j][i] = sum[j - 1][i] + sum[j - 1][mid];
+                }else {
+                    up[j][i] = n;
+                    sum[j][i] = sum[j - 1][i];
+                }
+            }
+        }
+
+        vector<long long> pref(n + 1, 0);
+
+        for (int i = 0; i < n; i++) {
+            pref[i + 1] = pref[i] + nums[i];
+        }
+
+        auto getSum = [&](int l, int r) -> long long {
+            long long ans = 0;
+            int cur = l;
+
+            for (int j = LOG - 1; j >= 0; j--) {
+                if (up[j][cur] <= r) {
+                    ans += sum[j][cur];
+                    cur = up[j][cur];
+                }
+            }
+
+            ans += 1LL * nums[cur] * (r - cur + 1);
+
+            return ans;
+        };
+
+        long long ans = 0;
+
+        for (int l = 0; l < n; l++) {
+
+            int low = l;
+            int high = n - 1;
+
+            int best = l - 1;
+
+            while (low <= high) {
+                int mid = low + (high - low) / 2;
+                long long operations = getSum(l, mid) - (pref[mid + 1] - pref[l]);
+
+                if (operations <= k) {
+                    best = mid;
+                    low = mid + 1;
+                }else {
+                    high = mid - 1;
+                }
+            }
+            ans += best - l + 1;
+        }
+
+        return ans;
+    }
+};
